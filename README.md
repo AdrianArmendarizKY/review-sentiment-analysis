@@ -1,112 +1,58 @@
-# Data Science Project Boilerplate
+# Review Sentiment Analysis
 
-This boilerplate is designed to kickstart data science projects by providing a basic setup for database connections, data processing, and machine learning model development. It includes a structured folder organization for your datasets and a set of pre-defined Python packages necessary for most data science tasks.
+A demo that checks whether what customers write in their reviews matches the star rating they gave. It scores 500 café reviews (a practice dataset) with a pretrained language model, compares the results to the café's 4.5-star average, and takes a close look at where the model gets things wrong.
 
-## Structure
+## The question
 
-The project is organized as follows:
+The café has a 4.5 out of 5 average across 500 reviews. Do the written reviews actually back that up?
 
-- **`src/app.py`** → Main Python script where your project will run.
-- **`src/explore.ipynb`** → Notebook for exploration and testing. Once exploration is complete, migrate the clean code to `app.py`.
-- **`src/utils.py`** → Auxiliary functions, such as database connection.
-- **`requirements.txt`** → List of required Python packages.
-- **`models/`** → Will contain your SQLAlchemy model classes.
-- **`data/`** → Stores datasets at different stages:
-  - **`data/raw/`** → Raw data.
-  - **`data/interim/`** → Temporarily transformed data.
-  - **`data/processed/`** → Data ready for analysis.
+## What it does
 
+1. Checks the data: 500 reviews, no missing values, and an average rating of exactly 4.50 (72% of reviews are 5 stars).
+2. Scores every review with a pretrained Hugging Face model (`nlptown/bert-base-multilingual-uncased-sentiment`). The model predicts 1 to 5 stars, which are grouped into negative (1-2), neutral (3), and positive (4-5).
+3. Compares the model's reading of the text to the stars customers gave.
+4. Studies the "false negatives": reviews rated 4 or 5 stars that the model read as negative.
+5. Reads a random sample of predictions by hand to see whether they make sense.
 
-## ⚡ Initial Setup in Codespaces (Recommended)
+## Findings
 
-No manual setup is required, as **Codespaces is automatically configured** with the predefined files created by the academy for you. Just follow these steps:
+- **The 4.5 average holds up.** 86% of ratings are 4 or 5 stars, and the model reads about 82% of the review text as positive.
+- **It catches real complaints.** Of the 30 reviews rated 1 or 2 stars, the model flagged 28 (93%) as negative, including all 12 of the 1-star reviews.
+- **The model reads more negativity than the ratings show.** It called 47 reviews negative, compared to 30 with low ratings. Of the extra 19, 16 were rated 4 or 5 stars and written in warm, loyal-customer language, and the model was not confident about them. The other 3 were middling 3-star reviews.
+- **Likely cause:** the model was probably trained mostly on product reviews, so phrases like "worth every penny" and "already planning my next visit" are not the positive signals it knows best.
+- **Hand check:** 17 of 18 randomly sampled predictions looked right when read against the review text.
 
-1. **Wait for the environment to configure automatically**.
-   - All necessary packages and the database will install themselves.
-   - The automatically created `username` and `db_name` are in the **`.env`** file at the root of the project.
-2. **Once Codespaces is ready, you can start working immediately**.
+Takeaway: a pretrained model is a useful first pass, but it should be tested on your own kind of text before you trust its results.
 
+## Tools used
 
-## 💻 Local Setup (Only if you can't use Codespaces)
+Python, pandas, matplotlib, Hugging Face Transformers, PyTorch
 
-**Prerequisites**
+## Project layout
 
-Make sure you have Python 3.11+ installed on your machine. You will also need pip to install the Python packages.
+- `src/explore.ipynb`: the full walkthrough, from checking the data to the conclusions
+- `src/app.py`: a script that scores all the reviews and saves the results
+- `data/raw/reviews.csv`: the 500 reviews (review ID, star rating, review text)
+- `data/processed/reviews_with_sentiment.csv`: the same reviews with the model's predicted stars, confidence score, and sentiment band added
+- `requirements.txt`: the Python packages needed to run everything
 
-**Installation**
+## Run it yourself
 
-Clone the project repository to your local machine.
-
-Navigate to the project directory and install the required Python packages:
+You need Python 3.11 or newer and an internet connection. The first install is a sizable download because it includes PyTorch (the CPU-only version, since no graphics card is needed).
 
 ```bash
+git clone https://github.com/AdrianArmendarizKY/review-sentiment-analysis.git
+cd review-sentiment-analysis
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Create a database (if necessary)**
-
-Create a new database within the Postgres engine by customizing and executing the following command:
+To score the reviews again, run the script from inside the `src` folder, because it finds the data files using paths that start from there:
 
 ```bash
-$ psql -U postgres -c "DO \$\$ BEGIN 
-    CREATE USER my_user WITH PASSWORD 'my_password'; 
-    CREATE DATABASE my_database OWNER my_user; 
-END \$\$;"
-```
-Connect to the Postgres engine to use your database, manipulate tables, and data:
-
-```bash
-$ psql -U my_user -d my_database
+cd src
+python app.py
 ```
 
-Once inside PSQL, you can create tables, run queries, insert, update, or delete data, and much more!
-
-**Environment Variables**
-
-Create a .env file in the root directory of the project to store your environment variables, such as your database connection string:
-
-```makefile
-DATABASE_URL="postgresql://<USER>:<PASSWORD>@<HOST>:<PORT>/<DB_NAME>"
-
-#example
-DATABASE_URL="postgresql://my_user:my_password@localhost:5432/my_database"
-```
-
-## Running the Application
-
-To run the application, execute the app.py script from the root directory of the project:
-
-```bash
-python src/app.py
-```
-
-## Adding Models
-
-To add SQLAlchemy model classes, create new Python script files within the models/ directory. These classes should be defined according to your database schema.
-
-Example model definition (`models/example_model.py`):
-
-```py
-from sqlalchemy.orm import declarative_base
-from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column
-
-Base = declarative_base()
-
-class ExampleModel(Base):
-    __tablename__ = 'example_table'
-    id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(unique=True)
-```
-
-## Working with Data
-
-You can place your raw datasets in the data/raw directory, intermediate datasets in data/interim, and processed datasets ready for analysis in data/processed.
-
-To process data, you can modify the app.py script to include your data processing steps, using pandas for data manipulation and analysis.
-
-## Contributors
-
-This template was built as part of the [Data Science and Machine Learning Bootcamp](https://4geeksacademy.com/us/coding-bootcamps/datascience-machine-learning) by 4Geeks Academy by [Alejandro Sanchez](https://twitter.com/alesanchezr) and many other contributors. Learn more about [4Geeks Academy BootCamp programs](https://4geeksacademy.com/us/programs) here.
-
-Other templates and resources like this can be found on the school's GitHub page.
+The first run also downloads the language model from Hugging Face (several hundred megabytes). To follow the analysis step by step, open `src/explore.ipynb` in VS Code or Jupyter.
